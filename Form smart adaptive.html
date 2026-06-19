@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>GEOGISMO; Smart learning tool</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial;
+    overflow:hidden;
+    background:linear-gradient(120deg,#0f172a,#1e3a8a,#0f172a);
+    color:white;
+    transition: background 0.3s ease;
+}
+
+/* BACKGROUND ANIMATION */
+.bg{
+    position:fixed;
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    z-index:-1;
+}
+
+.symbol{
+    position:absolute;
+    font-size:28px;
+    opacity:0.3;
+    animation:float 10s linear infinite;
+}
+
+.atom{
+    position:absolute;
+    width:20px;
+    height:20px;
+    border:2px solid cyan;
+    border-radius:50%;
+    opacity:0.3;
+    animation:float 12s linear infinite;
+}
+
+@keyframes float{
+    0%{transform:translateY(100vh) rotate(0deg);}
+    100%{transform:translateY(-100vh) rotate(360deg);}
+}
+
+/* UI CORES */
+.container{
+    position:relative;
+    text-align:center;
+    margin-top:20px;
+}
+
+.card{
+    background:rgba(0,0,0,0.5);
+    padding:20px;
+    margin:10px auto;
+    width:92%;
+    max-width:650px;
+    border-radius:15px;
+    backdrop-filter:blur(5px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+input, select{
+    padding:10px;
+    font-size:18px;
+    width:80%;
+    text-align:center;
+    border-radius:8px;
+    border: 1px solid #ccc;
+    margin-bottom: 10px;
+    color: #333;
+}
+
+select {
+    width: 84%;
+    cursor: pointer;
+}
+
+button{
+    padding:10px 15px;
+    margin:5px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    font-weight: bold;
+    transition: transform 0.1s ease;
+}
+
+button:active {
+    transform: scale(0.95);
+}
+
+/* FEEDBACK FLASH STATES */
+.flash-correct {
+    background: #064e3b !important;
+}
+
+.flash-wrong {
+    background: #7f1d1d !important;
+}
+
+/* IMAGE UPLOAD AREA */
+.uploadBox{
+    margin-top:10px;
+    padding:10px;
+    border:2px dashed cyan;
+    border-radius:10px;
+    background: rgba(0,0,0,0.3);
+}
+
+/* TIMERS AND MESSAGES */
+#timer{
+    color:yellow;
+    font-size:20px;
+}
+
+#feedback-box {
+    margin: 15px auto;
+    padding: 12px;
+    border-radius: 8px;
+    width: 85%;
+    font-weight: bold;
+    display: none;
+}
+
+.info-good { background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; color: #10b981; text-align: center;}
+.info-bad { background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; color: #f87171; text-align: left; }
+</style>
+</head>
+
+<body>
+
+<div class="bg" id="bg"></div>
+
+<div id="register-screen" class="card" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 100; width: 90%; max-width: 500px; background: rgba(15, 23, 42, 0.95); box-shadow: 0 10px 25px rgba(0,0,0,0.5);">
+    <h2>Student Registration</h2>
+    <p>Please enter your details to optimize your learning path:</p>
+    
+    <label for="studentAge"><strong>Age:</strong></label><br>
+    <input type="number" id="studentAge" placeholder="e.g. 14" min="5" max="100"><br><br>
+    
+    <label for="studentForm"><strong>Class / Form:</strong></label><br>
+    <select id="studentForm">
+        <option value="1">Form 1</option>
+        <option value="2">Form 2</option>
+        <option value="3">Form 3</option>
+        <option value="4">Form 4</option>
+        <option value="5">Form 5</option>
+    </select><br><br>
+    
+    <button onclick="evaluateLearningPace()" style="background: #3b82f6; color: white; padding: 12px 25px; font-size: 16px; width: 84%;">Enter Classroom</button>
+</div>
+
+<div class="container">
+
+<h1>SMART MATHS</h1>
+
+<div class="card">
+
+<h3 id="question">Press Start Session</h3>
+
+<p id="lesson">Lesson: Not started</p>
+<p id="status">Ready</p>
+<p id="timer">10:00</p>
+<p id="score">Score: 0</p>
+<p id="level">Level: Beginner</p>
+
+<div id="feedback-box"></div>
+
+<input id="answerBox" placeholder="Type or Speak Answer Here...">
+
+<br>
+
+<div class="uploadBox">
+    <video id="media1" height="200" width="100%" controls>
+        <source src="../Videos/screen-20260519-065029.mp4" type="video/mp4">
+        Your browser does not support local video playback.
+    </video>
+</div>
+
+<br>
+
+<button onclick="startSession()" style="background:#10b981; color:white;">Start Session</button>
+<button onclick="submitAnswer()" style="background:#3b82f6; color:white;">Submit</button>
+<button onclick="startVoice()" style="background:#8b5cf6; color:white;">🎙️ Voice</button>
+<button onclick="skipQuestion()" style="background:#f59e0b; color:white;">Skip / Quiz Only</button>
+
+</div>
+</div>
+
+<script>
+
+/* --- BACKGROUND SYMBOLS GENERATION --- */
+const bg = document.getElementById("bg");
+const symbols = ["+","-","×","÷","π","√","=","E=mc²"];
+
+for(let i=0;i<20;i++){
+    let s=document.createElement("div");
+    s.className="symbol";
+    s.innerText=symbols[Math.floor(Math.random()*symbols.length)];
+    s.style.left=Math.random()*100+"%";
+    s.style.animationDuration=(5+Math.random()*10)+"s";
+    bg.appendChild(s);
+}
+
+for(let i=0;i<10;i++){
+    let a=document.createElement("div");
+    a.className="atom";
+    a.style.left=Math.random()*100+"%";
+    a.style.animationDuration=(8+Math.random()*10)+"s";
+    bg.appendChild(a);
+}
+
+/* --- ADAPTIVE PROFILE CONFIG --- */
+let studentProfile = {
+    age: 14,
+    form: 1,
+    pace: "standard" // Configures "standard" or "paced" approach
+};
+
+const expectedAgeMap = {
+    1: 14,
+    2: 15,
+    3: 16,
+    4: 17,
+    5: 18
+};
+
+/* --- SYSTEM UTILITIES --- */
+let score = 0;
+let level = "Beginner Starter";
+let timeLeft = 600;
+let timerInterval;
+let mode = "idle";
+let currentQuestionIndex = 0;
+
+/* --- SPEECH ENGINE MANAGEMENT --- */
+let speechQueue = [];
+let isSpeaking = false;
+
+function speak(text) {
+    speechQueue.push(text);
+    if (!isSpeaking) processSpeechQueue();
+}
+
+function processSpeechQueue() {
+    if (speechQueue.length === 0) {
+        isSpeaking = false;
+        if(mode === "teaching") {
+            startQuizMode();
+        }
+        return;
+    }
+    isSpeaking = true;
+    let msg = new SpeechSynthesisUtterance(speechQueue.shift());
+    msg.rate = 0.9; 
+    
+    msg.onend = function() {
+        processSpeechQueue(); 
+    };
+    
+    msg.onerror = function() {
+        isSpeaking = false;
+        processSpeechQueue();
+    };
+    
+    window.speechSynthesis.speak(msg);
+}
+
+function stopSpeaking() {
+    speechQueue = [];
+    window.speechSynthesis.cancel();
+    isSpeaking = false;
+}
+
+/* --- BOT QUIZ QUESTIONS --- */
+const quizQuestions = [
+    {
+        question: "Bot Challenge 1: A triangle moves from left to right across the graph without turning, flipping, or changing size. Which of the 4 transformations is this?",
+        keywords: ["translation", "translate", "sliding", "slide"],
+        correctExplanation: "Excellent! That is a Translation. The shape slides across the plane keeping its orientation exactly the same.",
+        wrongExplanation: "The correct answer is Translation. Why? Because the shape simply slid across without changing size (Dilation), turning around a point (Rotation), or mirroring across an axis (Reflection)."
+    },
+    {
+        question: "Bot Challenge 2: An arrow points completely UP. After a transformation occurs, it now points completely DOWN, but its size did not change. What transformation caused this?",
+        keywords: ["reflection", "reflect", "flip", "rotation", "rotate"],
+        correctExplanation: "Awesome! It is a Reflection (or a 180-degree rotation). Flipping or turning changes its layout directions perfectly.",
+        wrongExplanation: "The correct answer is Reflection or Rotation. Why? Because a complete flip upside down changes the direction properties. A normal translation would keep the arrow pointing upwards."
+    },
+    {
+        question: "Bot Challenge 3: A square transforms into a massive giant square on the coordinate display grid. What transformation happened here?",
+        keywords: ["dilation", "dilate", "enlargement", "enlarge", "resize"],
+        correctExplanation: "Spot on! That is an Enlargement or Dilation. It changes scale while maintaining the clean geometry shape structures.",
+        wrongExplanation: "The answer is Dilation or Enlargement. Why? Translations, Rotations, and Reflections are rigid metrics—they never scale the physical sizing footprint up or down."
+    },
+    {
+        question: "Bot Challenge 4: A triangle swings around like a clock hand by ninety degrees. What transformation is this?",
+        keywords: ["rotation", "rotate", "turn"],
+        correctExplanation: "Fantastic! Turning an item around a fixed pivot center coordinates point is called a Rotation.",
+        wrongExplanation: "This is a Rotation. Why? Moving like a clock hand means it revolves by a specific angle around a central point, changing its direct positioning orientation."
+    }
+];
+
+/* --- ADAPTIVE ENTRY PROFILE SYSTEM --- */
+function evaluateLearningPace() {
+    let ageInput = parseInt(document.getElementById("studentAge").value);
+    let formInput = parseInt(document.getElementById("studentForm").value);
+    
+    if (isNaN(ageInput) || ageInput <= 0) {
+        alert("Please enter a valid age.");
+        return;
+    }
+    
+    studentProfile.age = ageInput;
+    studentProfile.form = formInput;
+    
+    let expectedAge = expectedAgeMap[formInput];
+    
+    // Core Adaptive Matrix: Checks if profile exceeds traditional pacing metrics
+    if (ageInput > (expectedAge + 3)) {
+        studentProfile.pace = "paced";
+        level = "Paced Track";
+    } else {
+        studentProfile.pace = "standard";
+        level = "Standard Track";
+    }
+    
+    document.getElementById("level").innerText = "Profile: " + level;
+    document.getElementById("register-screen").style.display = "none";
+    
+    speak(`Welcome. Profile configured. You are placed on our ${studentProfile.pace} learning track.`);
+}
+
+/* --- TEACHING SESSION FLOW --- */
+function startSession() {
+    if(mode === "teaching" || mode === "quiz") return;
+    
+    stopSpeaking();
+    mode = "teaching";
+    document.getElementById("lesson").innerText = "Lesson: Rotations & Transformations";
+    document.getElementById("status").innerText = "Learning Active";
+
+    speak("Hi, my name is Geogismo, your smart math assistant designed by engineer Asande Nxumalo, inspired by Albert Einstein and Stephen Hawking.");
+    
+    if (studentProfile.pace === "paced") {
+        speak("Let's take things slow and easy today. Geometry is all about shapes and paths. We will explore four ways to move them around.");
+    } else {
+        speak("Today we are exploring the four types of geometric transformations: Translation, Rotation, Reflection, and Enlargement.");
+    }
+    
+    speak("Number one: A Translation means sliding a shape along a flat vector line. It doesn't spin or change sizes; it just slides.");
+    speak("Number two: A Rotation means turning a shape around a fixed center point like a swinging clock hand.");
+    speak("Number three: A Reflection is a flip over a straight mirror line, reversing its orientation direction.");
+    speak("Number four: An Enlargement, or Dilation, updates the size scale, making it bigger or smaller.");
+    speak("Get ready! Let's move directly into our master bot quiz challenge.");
+
+    startTimer(600, "Teaching");
+}
+
+/* --- QUIZ INITIALIZATION --- */
+function startQuizMode(){
+    mode = "quiz";
+    score = 0;
+    currentQuestionIndex = 0;
+    document.getElementById("status").innerText = "Quiz Active";
+    document.getElementById("score").innerText = "Score: 0";
+    
+    startTimer(600, "Quiz");
+    loadQuestion();
+}
+
+function startTimer(duration, prefix) {
+    clearInterval(timerInterval);
+    timeLeft = duration;
+    
+    timerInterval = setInterval(() => {
+        timeLeft--;
+        let m = Math.floor(timeLeft / 60);
+        let s = timeLeft % 60;
+        document.getElementById("timer").innerText = `${prefix}: ${m}:${s < 10 ? "0" + s : s}`;
+
+        if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            endSession();
+        }
+    }, 1000);
+}
+
+function loadQuestion() {
+    document.getElementById("feedback-box").style.display = "none";
+    document.getElementById("answerBox").value = "";
+    
+    if(currentQuestionIndex < quizQuestions.length) {
+        let qText = quizQuestions[currentQuestionIndex].question;
+        document.getElementById("question").innerText = qText;
+        speak(qText);
+    } else {
+        endSession();
+    }
+}
+
+/* --- ANSWER EVALUATION & ADAPTIVE FEEDBACK --- */
+function processAnswer(userText) {
+    if(mode !== "quiz") return;
+    
+    let currentQ = quizQuestions[currentQuestionIndex];
+    let matched = false;
+    let feedbackBox = document.getElementById("feedback-box");
+    
+    for(let key of currentQ.keywords) {
+        if(userText.toLowerCase().includes(key)) {
+            matched = true;
+            break;
+        }
+    }
+    
+    feedbackBox.style.display = "block";
+    
+    if(matched) {
+        score++;
+        feedbackBox.className = "info-good";
+        feedbackBox.innerHTML = `🎉 Correct!<br>${currentQ.correctExplanation}`;
+        speak("That is completely correct. " + currentQ.correctExplanation);
+        triggerScreenFlash("flash-correct");
+    } else {
+        feedbackBox.className = "info-bad";
+        triggerScreenFlash("flash-wrong");
+        
+        // ADAPTIVE TEXT ENGINE SWITCH
+        if (studentProfile.pace === "paced") {
+            let simplifiedExplanation = `Let's slow things down and look closely. ${currentQ.wrongExplanation} Just think of geometric transformations as different types of shifts. If the shape did not grow, spin, or turn backward, it is sliding. Moving without change is a Translation. Try visualizing it stepping cleanly along grid lines.`;
+            feedbackBox.innerHTML = `⚠️ <strong>Step-by-Step Helper:</strong><br><br>${simplifiedExplanation}`;
+            speak(simplifiedExplanation);
+        } else {
+            feedbackBox.innerHTML = `⚠️ Keep going! Let's learn from this:<br><br>${currentQ.wrongExplanation}`;
+            speak("Let's look into this question closely. " + currentQ.wrongExplanation);
+        }
+    }
+    
+    if(score >= 4) level = "Expert Mastery";
+    else if(score >= 2) level = "Intermediate Medium";
+    else level = "Beginner Starter";
+    
+    document.getElementById("level").innerText = `Track: ${studentProfile.pace.toUpperCase()} | Level: ${level}`;
+    document.getElementById("score").innerText = "Score: " + score;
+    
+    currentQuestionIndex++;
+    // Extended viewing window for paced learner support structures
+    let delayTime = (studentProfile.pace === "paced") ? 14000 : 8000;
+    setTimeout(loadQuestion, delayTime);
+}
+
+function submitAnswer() {
+    let val = document.getElementById("answerBox").value;
+    if(val.trim() === "") return;
+    processAnswer(val);
+}
+
+function skipQuestion() {
+    stopSpeaking();
+    if(mode !== "quiz") {
+        startQuizMode();
+    } else {
+        speak("Moving to the next question.");
+        currentQuestionIndex++;
+        loadQuestion();
+    }
+}
+
+/* --- SCREEN FLASH CONTROLLER --- */
+function triggerScreenFlash(className) {
+    document.body.classList.add(className);
+    setTimeout(() => {
+        document.body.classList.remove(className);
+    }, 600);
+}
+
+/* --- VOICE SUPPORT ARCHITECTURE --- */
+function startVoice() {
+    let SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let statusDisplay = document.getElementById("status");
+
+    if (!SpeechRecognition) {
+        statusDisplay.style.color = "#f87171";
+        statusDisplay.innerText = "Voice input is not supported here. Try Chrome!";
+        speak("Voice input is not supported on this browser system. Please type your answer.");
+        return;
+    }
+
+    let recognition = new SpeechRecognition();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    
+    statusDisplay.style.color = "#a78bfa";
+    statusDisplay.innerText = "🎤 Listening... Speak now!";
+    
+    recognition.start();
+
+    recognition.onresult = function(event) {
+        let textResult = event.results[0][0].transcript;
+        document.getElementById("answerBox").value = textResult;
+        statusDisplay.style.color = "white";
+        statusDisplay.innerText = "Quiz Active";
+        processAnswer(textResult);
+    };
+
+    recognition.onerror = function(event) {
+        statusDisplay.style.color = "#f87171";
+        statusDisplay.innerText = "Voice error. Try typing instead.";
+    };
+}
+
+function endSession() {
+    clearInterval(timerInterval);
+    stopSpeaking();
+    mode = "finished";
+    document.getElementById("question").innerText = "Session Finished!";
+    document.getElementById("status").innerText = "Final High Score: " + score;
+    speak("Congratulations! Your session is finished. Your final score is " + score);
+}
+
+</script>
+</body>
+</html>
